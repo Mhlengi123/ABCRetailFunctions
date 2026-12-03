@@ -1,127 +1,103 @@
-# ABC Retail Functions — CLDV7112 Project 2
+# ABC Retail Functions
 
-An Azure Functions app (.NET 8, isolated worker) that expands Project 1
-(`ABCRetailStorageApp`) with four HTTP-triggered functions, one per required
-Azure Storage capability:
+An Azure Functions application built with **.NET 8 isolated worker** that exposes HTTP endpoints for Azure Storage operations used by the ABC Retail project.
 
-| Function | Method | Route | Purpose |
+## Capabilities
+
+| Function | HTTP method | Route | Purpose |
 |---|---|---|---|
-| `StoreTableInfo` | POST | `/api/table` | Stores a customer/product record in Azure Table Storage |
-| `WriteBlobStorage` | POST | `/api/blob?fileName=...` | Uploads a file to Azure Blob Storage |
-| `WriteQueueTransaction` | POST | `/api/queue` | Writes a transaction message to Azure Queue Storage |
-| `ReadQueueTransactions` | GET | `/api/queue` | Reads (peeks) the current queue messages |
-| `WriteAzureFile` | POST | `/api/file` | Writes a text file to Azure File Storage |
+| `StoreTableInfo` | POST | `/api/table` | Write customer/product data to Azure Table Storage |
+| `WriteBlobStorage` | POST | `/api/blob?fileName=...` | Upload a request body to Blob Storage |
+| `WriteQueueTransaction` | POST | `/api/queue` | Enqueue a transaction message |
+| `ReadQueueTransactions` | GET | `/api/queue` | Peek at queue messages |
+| `WriteAzureFile` | POST | `/api/file` | Write a text file to Azure Files |
 
-All four functions point at the **same storage account and resources** as
-Project 1 (same table, container, queue and file share names), so anything
-written through a function shows up in the same Azure Portal views you
-already used for Project 1's screenshots.
+## Technology
 
-## 1. Prerequisites
+- .NET 8 and Azure Functions v4
+- .NET isolated worker model
+- Azure.Data.Tables
+- Azure.Storage.Blobs
+- Azure.Storage.Queues
+- Azure.Storage.Files.Shares
+- Application Insights worker telemetry
 
-- Visual Studio 2022 with the **Azure development** workload (this adds the
-  Functions project templates and local debugging support).
-- .NET 8 SDK.
-- The same Azure Storage Account you used for Project 1.
+## Prerequisites
 
-## 2. Configure the app
+- .NET 8 SDK
+- Azure Functions Core Tools v4
+- Visual Studio 2022 with the Azure development workload (optional)
+- Azurite for local storage emulation, or an Azure Storage account
 
-Open `local.settings.json` and replace the placeholder with your real
-connection string (the same one from Project 1's `appsettings.json`):
+## Local configuration
 
-```json
-"AzureStorage:ConnectionString": "PASTE_YOUR_AZURE_STORAGE_CONNECTION_STRING_HERE"
-```
+The repository's `local.settings.json` is a safe template. Set the storage connection string locally before calling the functions. Do not commit a real account key.
 
-`local.settings.json` is excluded from publish and should **not** be
-committed with your real key inside it if your repo is public — use
-**Manage User Secrets** in Visual Studio for local development instead, the
-same way Project 1's README recommends.
+Using Azure Functions Core Tools, edit `local.settings.json` on your machine and set `AzureStorage:ConnectionString` to your development storage connection. For cloud deployment, add the equivalent setting under Function App → Configuration → Application settings.
 
-## 3. Run locally
+The resource names are configurable through:
 
-Press **F5** in Visual Studio, or:
+- `AzureStorage:TableName`
+- `AzureStorage:BlobContainerName`
+- `AzureStorage:QueueName`
+- `AzureStorage:FileShareName`
+- `AzureStorage:FileDirectoryName`
 
-```
+## Run
+
+```bash
 dotnet restore
 func start
 ```
 
-The Functions runtime will print the local URLs for each endpoint, e.g.
-`http://localhost:7071/api/table`. Test each one with Postman, curl, or your
-browser (for the GET endpoint):
+The local Functions host normally listens at `http://localhost:7071`.
 
-```
-curl -X POST http://localhost:7071/api/table ^
-  -H "Content-Type: application/json" ^
-  -d "{\"partitionKey\":\"Product\",\"name\":\"Wireless Mouse\",\"price\":249.99}"
+## Example requests
 
-curl -X POST "http://localhost:7071/api/blob?fileName=test.jpg" ^
-  -H "Content-Type: image/jpeg" --data-binary "@C:\path\to\test.jpg"
+```bash
+curl -X POST http://localhost:7071/api/table \
+  -H "Content-Type: application/json" \
+  -d '{"partitionKey":"Product","name":"Wireless Mouse","price":249.99}'
 
-curl -X POST http://localhost:7071/api/queue ^
-  -H "Content-Type: application/json" ^
-  -d "{\"action\":\"Payment received\",\"details\":\"Order #1042 - R459.00\"}"
+curl -X POST "http://localhost:7071/api/blob?fileName=sample.jpg" \
+  -H "Content-Type: image/jpeg" --data-binary "@sample.jpg"
+
+curl -X POST http://localhost:7071/api/queue \
+  -H "Content-Type: application/json" \
+  -d '{"action":"Payment received","details":"Order #1042"}'
 
 curl http://localhost:7071/api/queue
 
-curl -X POST http://localhost:7071/api/file ^
-  -H "Content-Type: application/json" ^
-  -d "{\"fileName\":\"function-log.txt\",\"content\":\"Function ran successfully.\"}"
+curl -X POST http://localhost:7071/api/file \
+  -H "Content-Type: application/json" \
+  -d '{"fileName":"function-log.txt","content":"Function ran successfully."}'
 ```
 
-Confirm each write in the Azure Portal (Storage Browser) exactly as you did
-for Project 1, and take your screenshots there plus in the terminal/Postman
-response.
+Confirm the request and response contracts in the corresponding function source files before integrating another client.
 
-## 4. Push to GitHub
-
-Add this as its own repository (or a sub-folder of your existing Project 1
-repo, whichever your lecturer's format expects):
-
-```
-git init
-git add .
-git commit -m "Initial commit: ABC Retail Functions - Project 2"
-git remote add origin <your-repo-url>
-git push -u origin main
-```
-
-## 5. Deploy to an Azure Function App
-
-In Visual Studio: right-click the project → **Publish** → **Azure** →
-**Azure Function App (Windows or Linux)** → create/select a target Function
-App (separate from the App Service used for the Project 1 web app).
-
-After publishing, go to the Function App in the Azure Portal →
-**Configuration → Application settings**, and add:
-
-- Name: `AzureStorage__ConnectionString`
-- Value: your real Storage Account connection string
-- (repeat for `AzureStorage__TableName`, `AzureStorage__BlobContainerName`,
-  `AzureStorage__QueueName`, `AzureStorage__FileShareName`,
-  `AzureStorage__FileDirectoryName` if you changed any of the defaults)
-
-Test the deployed endpoints the same way, replacing `localhost:7071` with
-your Function App's URL, e.g. `https://<functionapp-name>.azurewebsites.net/api/table`.
-
-## 6. Take your screenshots
-
-For the submission document, capture for each of the four functions:
-- The function's code (or a clear screenshot of it) in the Azure Portal /
-  Visual Studio.
-- The function running successfully (Postman/curl response, or the
-  `func start` / Azure Portal log output).
-- The resulting data in the Azure Portal Storage Browser (the new table
-  row, the new blob, the message in the queue, the new file).
-
-## Project structure
+## Project layout
 
 ```
 ABCRetailFunctions/
-├── Functions/       # One function class per Azure Storage capability
-├── Models/          # CustomerProductEntity, OrderMessage (same shape as Project 1)
-├── Program.cs        # Isolated worker host
-├── host.json
+├── Functions/       # HTTP-triggered storage functions
+├── Models/          # Request/entity models
+├── Program.cs       # Isolated worker host and services
+├── host.json        # Functions host configuration
 └── local.settings.json
 ```
+
+## Security notes
+
+- Never commit Storage Account keys, Function keys or production connection strings.
+- Rotate any Azure Storage key that has previously been committed to a public repository. Removing it from the latest file does not remove it from Git history.
+- Restrict CORS to the actual client origins when browser clients are used.
+- Protect production HTTP endpoints with the authentication/authorization strategy required by the deployment.
+- Validate upload names, content types and sizes in the function implementation.
+
+## Build
+
+```bash
+dotnet build
+```
+
+No build or automated test result is implied by this README.
